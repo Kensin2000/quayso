@@ -67,19 +67,9 @@
         }
 
         #winnerNameModal {
-            width: 100%;
-            font-size: 5vw;
+            width: auto;
+            max-width: 100%;
             line-height: 1.2;
-        }
-        @media (min-width: 768px) {
-            #winnerNameModal {
-                font-size: 7vw;
-            }
-        }
-        @media (min-width: 1024px) {
-            #winnerNameModal {
-                font-size: 6vw;
-            }
         }
 
         /* Tùy chỉnh thanh cuộn lịch sử */
@@ -144,18 +134,20 @@
     
     <!-- Modal hiển thị người thắng cuộc -->
     <div id="winnerModal" class="winner-modal fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div class="bg-white p-8 rounded-xl shadow-2xl text-center w-full max-w-5xl min-h-[300px] flex flex-col items-center justify-center transform transition-transform duration-500 scale-90">
-            <h3 class="text-4xl font-extrabold text-gray-800 mb-4">🏆 Xin chúc mừng! 🏆</h3>
-            <div class="text-5xl md:text-6xl lg:text-7xl font-extrabold text-blue-600 animate-light-bounce" id="winnerNameModal">...</div>
+        <div id="winnerModalCard" class="bg-white px-6 py-8 sm:px-12 sm:py-10 md:px-16 md:py-12 rounded-2xl shadow-2xl text-center w-auto max-w-[92vw] min-w-[min(320px,92vw)] flex flex-col items-center justify-center transform transition-transform duration-300">
+            <h3 class="text-lg sm:text-3xl md:text-4xl font-extrabold text-gray-800 mb-4 sm:mb-6 whitespace-nowrap">🏆 Xin chúc mừng! 🏆</h3>
+            <div class="font-extrabold text-blue-600 animate-light-bounce" id="winnerNameModal">...</div>
         </div>
     </div>
 
     <script>
         const statusHeader = document.getElementById('statusHeader');
+        const resultContainer = document.getElementById('resultContainer');
         const currentNameContainer = document.getElementById('currentNameContainer');
         const currentNameSpan = document.getElementById('currentName');
         const winnerDisplay = document.getElementById('winnerDisplay');
         const winnerModal = document.getElementById('winnerModal');
+        const winnerModalCard = document.getElementById('winnerModalCard');
         const winnerNameModal = document.getElementById('winnerNameModal');
         const startClientButton = document.getElementById('startClientButton');
         
@@ -288,29 +280,60 @@
             return `<span class="block whitespace-nowrap">${escapeHtml(lines[0])}</span>`;
         };
 
-        const applyDisplayFontSizes = (lines) => {
-            if (!lines || lines.length === 0) return;
-            const effectiveLen = Math.max(
-                ...lines.map((line, idx) => (idx === 0 && lines.length === 2 ? Math.ceil(line.length * 0.78) : line.length)),
-                0
-            );
-            if (effectiveLen > 0) {
-                const modalMaxVw = (78 / Math.max(effectiveLen * 0.68, 1)).toFixed(2);
-                winnerNameModal.style.fontSize = `clamp(1.25rem, min(6vw, ${modalMaxVw}vw), 6vw)`;
-                if (effectiveLen > 16) {
-                    const boxMaxVw = (42 / Math.max(effectiveLen * 0.68, 1)).toFixed(2);
-                    currentNameContainer.style.fontSize = `clamp(1rem, min(2.25rem, ${boxMaxVw}vw), 2.25rem)`;
-                    winnerDisplay.style.fontSize = `clamp(1.25rem, min(3rem, ${boxMaxVw}vw), 3rem)`;
-                } else {
-                    currentNameContainer.style.fontSize = '';
-                    winnerDisplay.style.fontSize = '';
+        const fitBoxText = (el, containerEl, maxPx, minPx = 14) => {
+            if (!el || !containerEl) return;
+            const cStyle = window.getComputedStyle(containerEl);
+            const padX = (parseFloat(cStyle.paddingLeft) || 0) + (parseFloat(cStyle.paddingRight) || 0);
+            const maxWidth = Math.max(containerEl.clientWidth - padX - 8, 120);
+            let fontSize = Math.min(maxPx, Math.max(window.innerWidth * 0.045, minPx));
+            el.style.fontSize = `${fontSize}px`;
+            const w = Math.max(el.scrollWidth, el.getBoundingClientRect().width);
+            if (w > maxWidth) {
+                fontSize = Math.max(minPx, Math.floor(fontSize * (maxWidth / w)));
+                el.style.fontSize = `${fontSize}px`;
+                for (let i = 0; i < 3 && Math.max(el.scrollWidth, el.getBoundingClientRect().width) > maxWidth && fontSize > minPx; i++) {
+                    fontSize -= 1;
+                    el.style.fontSize = `${fontSize}px`;
                 }
-            } else {
-                winnerNameModal.style.fontSize = '';
-                currentNameContainer.style.fontSize = '';
-                winnerDisplay.style.fontSize = '';
             }
         };
+
+        const fitWinnerModal = () => {
+            if (!winnerModalCard) return;
+            const cardStyle = window.getComputedStyle(winnerModalCard);
+            const padX = (parseFloat(cardStyle.paddingLeft) || 0) + (parseFloat(cardStyle.paddingRight) || 0);
+            const maxContentWidth = Math.max(window.innerWidth * 0.92 - padX - 8, 160);
+
+            let fontSize = Math.min(Math.max(window.innerWidth * 0.065, 28), 88);
+            winnerNameModal.style.fontSize = `${fontSize}px`;
+
+            const measureWidth = () => Math.max(winnerNameModal.scrollWidth, winnerNameModal.getBoundingClientRect().width);
+            const currentWidth = measureWidth();
+            if (currentWidth > maxContentWidth) {
+                fontSize = Math.max(14, Math.floor(fontSize * (maxContentWidth / currentWidth)));
+                winnerNameModal.style.fontSize = `${fontSize}px`;
+                for (let i = 0; i < 5 && measureWidth() > maxContentWidth && fontSize > 12; i++) {
+                    fontSize -= 2;
+                    winnerNameModal.style.fontSize = `${fontSize}px`;
+                }
+            }
+
+            const maxModalHeight = window.innerHeight * 0.88;
+            for (let i = 0; i < 6 && winnerModalCard.getBoundingClientRect().height > maxModalHeight && fontSize > 14; i++) {
+                fontSize = Math.max(14, Math.floor(fontSize * 0.88));
+                winnerNameModal.style.fontSize = `${fontSize}px`;
+            }
+        };
+
+        window.addEventListener('resize', () => {
+            fitBoxText(currentNameContainer, resultContainer, 38, 14);
+            if (!winnerDisplay.classList.contains('hidden')) {
+                fitBoxText(winnerDisplay, winnerDisplay.parentElement, 48, 14);
+            }
+            if (winnerModal.classList.contains('active')) {
+                fitWinnerModal();
+            }
+        });
 
         const updateUI = () => {
             const storedState = JSON.parse(localStorage.getItem('raffleState'));
@@ -334,13 +357,15 @@
                 isSpinning = false;
                 statusHeader.textContent = "Hoàn thành!";
                 
-                const lines = getFormattedLines(storedState.winner, displayMode, charsPerLine);
                 const formattedWinnerName = formatName(storedState.winner, displayMode, charsPerLine);
-                applyDisplayFontSizes(lines);
                 winnerDisplay.innerHTML = formattedWinnerName;
                 winnerDisplay.classList.remove('hidden');
+                fitBoxText(winnerDisplay, winnerDisplay.parentElement, 48, 14);
+
                 winnerNameModal.innerHTML = formattedWinnerName;
                 winnerModal.classList.add('active');
+                fitWinnerModal();
+                requestAnimationFrame(fitWinnerModal);
                 
                 updateHistoryUI(storedState.winner);
                 launchFireworks();
@@ -363,8 +388,8 @@
                 intervalId = setInterval(() => {
                     currentIndex = Math.floor(Math.random() * names.length);
                     const currentText = names[currentIndex];
-                    applyDisplayFontSizes(getFormattedLines(currentText, displayMode, charsPerLine));
-                    currentNameSpan.innerHTML = formatName(currentText, displayMode, charsPerLine); 
+                    currentNameSpan.innerHTML = formatName(currentText, displayMode, charsPerLine);
+                    fitBoxText(currentNameContainer, resultContainer, 38, 14);
                     currentNameSpan.classList.add('fade-in-out-animation');
                     setTimeout(() => {
                         currentNameSpan.classList.remove('fade-in-out-animation');
@@ -378,8 +403,8 @@
                 let slowDownInterval = setInterval(() => {
                     currentIndex = (currentIndex + 1) % names.length;
                     const currentText = names[currentIndex];
-                    applyDisplayFontSizes(getFormattedLines(currentText, displayMode, charsPerLine));
                     currentNameSpan.innerHTML = formatName(currentText, displayMode, charsPerLine);
+                    fitBoxText(currentNameContainer, resultContainer, 38, 14);
                     slowDownCount++;
 
                     if (slowDownCount >= 15) {

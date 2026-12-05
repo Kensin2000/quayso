@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-image: url('https://sf-static.upanhlaylink.com/img/image_202601147e034f9ce9e3f582c8b2b165caaba7f1.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-2xl text-center">
+        <h1 class="text-5xl font-bold text-blue-900 mb-6">🎰QUAY SỐ MAY MẮN</h1>
+
+        <div class="mb-4">
+           
+            <h2 class="text-xl font-semibold text-gray-700 mb-2">Nhập danh sách quay số:</h2>            
+            <textarea id="namesInput" rows="10" class="w-full p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300"></textarea>
+            <p id="nameCount" class="text-sm text-gray-500 mt-1 text-right">0 tên</p>
+        </div>
+
+        <div class="mb-6">
+            <h2 class="text-xl font-semibold text-gray-700 mb-2">Chọn thời gian quay:</h2>
+            <div class="flex justify-center space-x-4">
+                <select id="durationSelect" class="p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300">
+                    <option value="5">5 giây</option>
+                    <option value="7">7 giây</option>
+                    <option value="10">10 giây</option>
+                    <option value="20">20 giây</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex justify-center space-x-4">
+            <button id="startButton" class="bg-blue-900 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-105">Bắt đầu Quay</button>
+            <button id="resetButton" class="bg-red-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-red-600 transition duration-300 ease-in-out transform hover:scale-105">Đặt lại</button>
+        </div>
+    </div>
+    
+    <script>
+        const namesInput = document.getElementById('namesInput');
+        const startButton = document.getElementById('startButton');
+        const resetButton = document.getElementById('resetButton');
+        const durationSelect = document.getElementById('durationSelect');
+        const nameCount = document.getElementById('nameCount');
+
+        namesInput.addEventListener('input', () => {
+            const names = namesInput.value.split('\n').filter(name => name.trim() !== '');
+            nameCount.textContent = `${names.length} tên`;
+        });
+        
+        startButton.addEventListener('click', () => {
+            const names = namesInput.value.split('\n').filter(name => name.trim() !== '');
+            const duration = parseInt(durationSelect.value);
+            
+            if (names.length === 0) {
+                alert('Vui lòng nhập danh sách tên.');
+                return;
+            }
+
+            const state = {
+                isSpinning: true,
+                names: names,
+                duration: duration,
+                winner: null
+            };
+
+            localStorage.setItem('raffleState', JSON.stringify(state));
+        });
+
+        resetButton.addEventListener('click', () => {
+            const state = {
+                isSpinning: false,
+                names: [],
+                duration: 0,
+                winner: null
+            };
+            localStorage.setItem('raffleState', JSON.stringify(state));
+            namesInput.value = '';
+        });
+    </script>
+</body>
+</html>

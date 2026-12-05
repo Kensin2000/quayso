@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Client - AI-Raffle Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Thư viện tạo hiệu ứng pháo hoa confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-image: url('https://i.postimg.cc/0yYkdnTT/fscct.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+
+        .fade-in-out-animation {
+            animation: fade-in-out 0.2s ease-in-out;
+        }
+
+        @keyframes fade-in-out {
+            0% { opacity: 0; transform: translateY(-10px); }
+            50% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(10px); }
+        }
+
+        /* Hiệu ứng chuyển động nhẹ nhàng cho dấu ??? */
+        .pulse-gentle {
+            animation: pulse-gentle 2s infinite ease-in-out;
+            display: inline-block;
+        }
+
+        @keyframes pulse-gentle {
+            0%, 100% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.1); opacity: 1; }
+        }
+
+        .winner-modal {
+            background-color: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: opacity 0.5s ease-in-out;
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .winner-modal.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        @keyframes light-bounce {
+            0%, 100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-5px);
+            }
+        }
+        .animate-light-bounce {
+            animation: light-bounce 1s infinite;
+        }
+
+        #winnerNameModal {
+            width: 100%;
+            font-size: 5vw;
+            line-height: 1.2;
+        }
+        @media (min-width: 768px) {
+            #winnerNameModal {
+                font-size: 7vw;
+            }
+        }
+        @media (min-width: 1024px) {
+            #winnerNameModal {
+                font-size: 6vw;
+            }
+        }
+
+        /* Tùy chỉnh thanh cuộn lịch sử */
+        .history-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .history-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .history-list::-webkit-scrollbar-thumb {
+            background: #1e40af;
+            border-radius: 10px;
+        }
+
+        /* Layout cho desktop */
+        @media (min-width: 1024px) {
+            .main-layout {
+                display: grid;
+                grid-template-columns: 280px 1fr;
+                gap: 2rem;
+                align-items: start;
+                width: 100%;
+                max-width: 1200px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-start justify-center min-h-screen p-4 py-10">
+
+    <div class="main-layout w-full max-w-4xl flex flex-col lg:flex-row gap-6">
+        
+        <!-- PHẦN LỊCH SỬ TRÚNG GIẢI (Bên trái trên Desktop) -->
+        <div class="w-full lg:w-72 bg-white/90 backdrop-blur-md rounded-xl shadow-xl p-4 border border-blue-100 z-10 shrink-0 self-start">
+            <div class="flex items-center justify-between mb-3 border-b border-blue-100 pb-2">
+                <h2 class="text-lg font-bold text-blue-900 flex items-center gap-2">
+                    <span>🏆</span> Lịch sử
+                </h2>
+                <span id="historyCount" class="bg-blue-800 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">0</span>
+            </div>
+            <div id="historyList" class="history-list overflow-y-auto max-h-[300px] lg:max-h-[500px] flex flex-col gap-2">
+                <p id="noHistory" class="text-gray-400 italic text-center py-4 text-xs">Chưa có kết quả</p>
+            </div>
+        </div>
+
+        <!-- PHẦN QUAY SỐ CHÍNH (Ở giữa) -->
+        <div class="bg-white p-8 rounded-xl shadow-lg w-full text-center z-10">
+            <h1 class="text-3xl font-bold text-blue-800 mb-6" id="statusHeader">🏆Kính mời</h1>
+            
+            <div id="resultContainer" class="relative overflow-hidden bg-gray-200 p-8 rounded-xl shadow-inner min-h-[12rem] flex items-center justify-center border border-gray-300">
+                <div id="currentNameContainer" class="text-4xl font-extrabold text-blue-600">
+                    <span id="currentName" class="pulse-gentle">??????</span>
+                </div>
+            </div>
+            
+            <div class="mt-6">
+                <div id="winnerDisplay" class="text-5xl font-extrabold text-blue-800 mt-2 hidden animate-pulse">...</div>
+            </div>
+            
+            <button id="startClientButton" class="mt-6 bg-blue-800 text-white font-bold py-3 px-8 rounded-lg shadow-lg hover:bg-green-600 transition duration-300 ease-in-out transform hover:scale-105">QUAY NGAY</button>
+        </div>
+    </div>
+    
+    <!-- Modal hiển thị người thắng cuộc -->
+    <div id="winnerModal" class="winner-modal fixed inset-0 flex items-center justify-center z-50 p-4">
+        <div class="bg-white p-8 rounded-xl shadow-2xl text-center w-full max-w-5xl min-h-[300px] flex flex-col items-center justify-center transform transition-transform duration-500 scale-90">
+            <h3 class="text-4xl font-extrabold text-gray-800 mb-4">🏆 Xin chúc mừng! 🏆</h3>
+            <div class="text-5xl md:text-6xl lg:text-7xl font-extrabold text-blue-600 animate-light-bounce" id="winnerNameModal">...</div>
+        </div>
+    </div>
+
+    <script>
+        const statusHeader = document.getElementById('statusHeader');
+        const currentNameContainer = document.getElementById('currentNameContainer');
+        const currentNameSpan = document.getElementById('currentName');
+        const winnerDisplay = document.getElementById('winnerDisplay');
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerNameModal = document.getElementById('winnerNameModal');
+        const startClientButton = document.getElementById('startClientButton');
+        
+        // Các phần tử cho lịch sử
+        const historyList = document.getElementById('historyList');
+        const historyCount = document.getElementById('historyCount');
+        const noHistory = document.getElementById('noHistory');
+
+        let intervalId = null;
+        let timeoutId = null;
+        let isSpinning = false;
+        let names = [];
+        let spinDuration = 0;
+        let winnersHistory = []; // Lưu trữ lịch sử trúng giải
+
+        // Hàm bắn pháo hoa khi có người thắng
+        const launchFireworks = () => {
+            const duration = 10 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 45, spread: 360, ticks: 100, zIndex: 100, gravity: 1, scalar: 1.2 };
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#ffa500'];
+            const randomInRange = (min, max) => Math.random() * (max - min) + min;
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) return clearInterval(interval);
+
+                const particleCount = 80 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { 
+                    particleCount, colors: colors,
+                    origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } 
+                }));
+                confetti(Object.assign({}, defaults, { 
+                    particleCount, colors: colors,
+                    origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } 
+                }));
+                
+                if (timeLeft % 1000 < 100) {
+                    confetti({
+                        ...defaults,
+                        particleCount: 100,
+                        flat: true,
+                        colors: ['#FFD700', '#C0C0C0'],
+                        origin: { x: 0.5, y: 0.8 }
+                    });
+                }
+            }, 200);
+        };
+
+        // Hàm cập nhật danh sách lịch sử hiển thị
+        const updateHistoryUI = (winnerName) => {
+            if (!winnersHistory.includes(winnerName)) {
+                winnersHistory.unshift(winnerName);
+            }
+            
+            noHistory.classList.add('hidden');
+            historyCount.textContent = winnersHistory.length;
+            
+            historyList.innerHTML = '';
+            winnersHistory.forEach((name, index) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-2 bg-blue-50 rounded-lg border border-blue-50 shadow-sm animate-fade-in";
+                // Sử dụng textContent để tránh XSS cho tên trong lịch sử
+                div.innerHTML = `
+                    <span class="font-bold text-blue-900 text-sm truncate pr-2" title="${name}">${name}</span>
+                    <span class="text-[10px] font-bold text-blue-300 shrink-0">#${winnersHistory.length - index}</span>
+                `;
+                historyList.appendChild(div);
+            });
+        };
+        // full tên
+            // const formatName = (fullName) => {
+            //             return fullName;
+            //         };
+        //Hàm tách mã số và tên để hiển thị đẹp hơn
+        const formatName = (fullName) => {
+            if (fullName && fullName.length > 2) {
+                const code = fullName.substring(0, 2);
+                const name = fullName.substring(2).trim();
+                // Đã tăng font-size cho phần tên để bằng với mã số
+                return `<span class="block">${code}</span><span class="block mt-2 text-inherit opacity-90">${name}</span>`;
+            }
+            return fullName || '';
+        };
+
+        const updateUI = () => {
+            const storedState = JSON.parse(localStorage.getItem('raffleState'));
+            if (!storedState) return;
+
+            names = storedState.names;
+            
+            if (!isSpinning && storedState.isSpinning) {
+                isSpinning = true;
+                spinDuration = storedState.duration;
+                winnerDisplay.classList.add('hidden');
+                winnerModal.classList.remove('active');
+                statusHeader.textContent = "Đang quay số...";
+                currentNameSpan.classList.remove('pulse-gentle');
+                startRaffle();
+            }
+
+            if (isSpinning && !storedState.isSpinning && storedState.winner) {
+                isSpinning = false;
+                statusHeader.textContent = "Hoàn thành!";
+                
+                const formattedWinnerName = formatName(storedState.winner);
+                winnerDisplay.innerHTML = formattedWinnerName;
+                winnerDisplay.classList.remove('hidden');
+                winnerNameModal.innerHTML = formattedWinnerName;
+                winnerModal.classList.add('active');
+                
+                updateHistoryUI(storedState.winner);
+                launchFireworks();
+                
+                clearInterval(intervalId);
+                clearTimeout(timeoutId);
+            }
+        };
+
+        const startRaffle = () => {
+            if (names.length === 0) {
+                currentNameSpan.textContent = '--';
+                return;
+            }
+
+            let currentIndex = 0;
+            const spinInterval = spinDuration * 1000;
+
+            const startSpinning = () => {
+                intervalId = setInterval(() => {
+                    currentIndex = Math.floor(Math.random() * names.length);
+                    currentNameSpan.innerHTML = formatName(names[currentIndex]); 
+                    currentNameSpan.classList.add('fade-in-out-animation');
+                    setTimeout(() => {
+                        currentNameSpan.classList.remove('fade-in-out-animation');
+                    }, 200);
+                }, 50);
+            };
+
+            const stopSpinning = () => {
+                clearInterval(intervalId);
+                let slowDownCount = 0;
+                let slowDownInterval = setInterval(() => {
+                    currentIndex = (currentIndex + 1) % names.length;
+                    currentNameSpan.innerHTML = formatName(names[currentIndex]);
+                    slowDownCount++;
+
+                    if (slowDownCount >= 15) {
+                        clearInterval(slowDownInterval);
+                        const winnerName = names[currentIndex];
+                        const storedState = JSON.parse(localStorage.getItem('raffleState'));
+                        const updatedNames = storedState.names.filter(name => name !== winnerName);
+                        
+                        storedState.isSpinning = false;
+                        storedState.winner = winnerName;
+                        storedState.names = updatedNames;
+                        
+                        localStorage.setItem('raffleState', JSON.stringify(storedState));
+                    }
+                }, 200);
+            };
+
+            startSpinning();
+            timeoutId = setTimeout(() => {
+                stopSpinning();
+            }, spinInterval - 3000);
+        };
+
+            // Kiểm tra trạng thái lưu trữ mỗi 500ms
+        setInterval(updateUI, 500);
+
+        startClientButton.addEventListener('click', () => {
+            const storedState = JSON.parse(localStorage.getItem('raffleState'));
+            if (storedState && storedState.names && storedState.names.length > 0) {
+                const newState = { ...storedState, isSpinning: true, winner: null };
+                localStorage.setItem('raffleState', JSON.stringify(newState));
+            } else {
+                alert('Vui lòng nhập danh sách tên ở trang admin trước.');
+            }
+        });
+        
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                startClientButton.click();
+            }
+        });
+
+        winnerModal.addEventListener('click', () => {
+            winnerModal.classList.remove('active');
+        });
+    </script>
+</body>
+</html>

@@ -30,15 +30,24 @@
             <p id="nameCount" class="text-sm text-gray-500 mt-1 text-right">0 tên</p>
         </div>
 
-        <div class="mb-6">
-            <h2 class="text-xl font-semibold text-gray-700 mb-2">Chọn thời gian quay:</h2>
-            <div class="flex justify-center space-x-4">
-                <select id="durationSelect" class="p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300">
-                    <option value="5">5 giây</option>
-                    <option value="7">7 giây</option>
-                    <option value="10">10 giây</option>
-                    <option value="20">20 giây</option>
-                </select>
+        <div class="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <h2 class="text-xl font-semibold text-gray-700 mb-2">Chọn thời gian quay:</h2>
+                <div class="flex justify-center">
+                    <select id="durationSelect" class="w-full max-w-[200px] p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300">
+                        <option value="5">5 giây</option>
+                        <option value="7">7 giây</option>
+                        <option value="10">10 giây</option>
+                        <option value="20">20 giây</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <h2 class="text-xl font-semibold text-gray-700 mb-2">Số kí tự trên 1 dòng:</h2>
+                <div class="flex flex-col items-center">
+                    <input type="number" id="charsPerLineInput" min="0" max="100" placeholder="Mặc định" class="w-full max-w-[200px] p-3 rounded-lg border-2 border-gray-300 text-center focus:outline-none focus:ring-2 focus:ring-blue-500 transition duration-300">
+                    <p class="text-xs text-gray-500 mt-1">Để trống hoặc 0: hiển thị tất cả trên 1 dòng</p>
+                </div>
             </div>
         </div>
 
@@ -53,7 +62,32 @@
         const startButton = document.getElementById('startButton');
         const resetButton = document.getElementById('resetButton');
         const durationSelect = document.getElementById('durationSelect');
+        const charsPerLineInput = document.getElementById('charsPerLineInput');
         const nameCount = document.getElementById('nameCount');
+
+        const savedCharsPerLine = localStorage.getItem('raffleCharsPerLine');
+        if (savedCharsPerLine !== null && savedCharsPerLine !== '') {
+            charsPerLineInput.value = savedCharsPerLine;
+        }
+
+        const getCharsPerLine = () => {
+            const val = parseInt(charsPerLineInput.value, 10);
+            return Number.isFinite(val) && val > 0 ? val : 0;
+        };
+
+        charsPerLineInput.addEventListener('input', () => {
+            const charsPerLine = getCharsPerLine();
+            localStorage.setItem('raffleCharsPerLine', charsPerLineInput.value);
+            try {
+                const storedState = JSON.parse(localStorage.getItem('raffleState'));
+                if (storedState) {
+                    storedState.charsPerLine = charsPerLine;
+                    localStorage.setItem('raffleState', JSON.stringify(storedState));
+                }
+            } catch (e) {
+                // Ignore invalid JSON
+            }
+        });
 
         namesInput.addEventListener('input', () => {
             const names = namesInput.value.split('\n').filter(name => name.trim() !== '');
@@ -63,6 +97,7 @@
         startButton.addEventListener('click', () => {
             const names = namesInput.value.split('\n').filter(name => name.trim() !== '');
             const duration = parseInt(durationSelect.value);
+            const charsPerLine = getCharsPerLine();
             
             if (names.length === 0) {
                 alert('Vui lòng nhập danh sách tên.');
@@ -73,6 +108,7 @@
                 isSpinning: true,
                 names: names,
                 duration: duration,
+                charsPerLine: charsPerLine,
                 winner: null
             };
 
@@ -84,10 +120,12 @@
                 isSpinning: false,
                 names: [],
                 duration: 0,
+                charsPerLine: getCharsPerLine(),
                 winner: null
             };
             localStorage.setItem('raffleState', JSON.stringify(state));
             namesInput.value = '';
+            nameCount.textContent = '0 tên';
         });
     </script>
 </body>

@@ -169,6 +169,7 @@
         let isSpinning = false;
         let names = [];
         let spinDuration = 0;
+        let charsPerLine = 0;
         let winnersHistory = []; // Lưu trữ lịch sử trúng giải
 
         // Hàm bắn pháo hoa khi có người thắng
@@ -226,19 +227,74 @@
                 historyList.appendChild(div);
             });
         };
-        // full tên
-            // const formatName = (fullName) => {
-            //             return fullName;
-            //         };
-        //Hàm tách mã số và tên để hiển thị đẹp hơn
-        const formatName = (fullName) => {
-            if (fullName && fullName.length > 2) {
-                const code = fullName.substring(0, 2);
-                const name = fullName.substring(2).trim();
-                // Đã tăng font-size cho phần tên để bằng với mã số
-                return `<span class="block">${code}</span><span class="block mt-2 text-inherit opacity-90">${name}</span>`;
+
+        const escapeHtml = (str) => String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        const wrapLinesByCharLimit = (text, maxChars) => {
+            const clean = (text || '').trim().replace(/\s+/g, ' ');
+            if (!clean) return [];
+            const words = clean.split(' ');
+            const lines = [];
+            let currentLine = '';
+
+            for (const word of words) {
+                if (word.length > maxChars) {
+                    if (currentLine) {
+                        lines.push(currentLine);
+                        currentLine = '';
+                    }
+                    for (let i = 0; i < word.length; i += maxChars) {
+                        lines.push(word.slice(i, i + maxChars));
+                    }
+                } else if (!currentLine) {
+                    currentLine = word;
+                } else if (currentLine.length + 1 + word.length <= maxChars) {
+                    currentLine += ' ' + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                }
             }
-            return fullName || '';
+            if (currentLine) lines.push(currentLine);
+            return lines;
+        };
+
+        // Hàm tách dòng theo cấu hình số kí tự trên 1 dòng (nếu để trống hoặc 0: giữ nguyên 1 dòng không tách)
+        const formatName = (fullName, maxChars = charsPerLine) => {
+            if (!fullName) return '';
+            const limit = parseInt(maxChars, 10) || 0;
+            if (limit > 0) {
+                const lines = wrapLinesByCharLimit(fullName, limit);
+                return lines
+                    .map((line, idx) => `<span class="block whitespace-nowrap ${idx > 0 ? 'mt-2 text-inherit opacity-90' : ''}">${escapeHtml(line)}</span>`)
+                    .join('');
+            }
+            const clean = String(fullName).trim().replace(/\s+/g, ' ');
+            return `<span class="block whitespace-nowrap">${escapeHtml(clean)}</span>`;
+        };
+
+        const applyDisplayFontSizes = (limit, textLength = 0) => {
+            const effectiveLen = limit > 0 ? limit : textLength;
+            if (effectiveLen > 0) {
+                const modalMaxVw = (78 / Math.max(effectiveLen * 0.68, 1)).toFixed(2);
+                winnerNameModal.style.fontSize = `clamp(1.25rem, min(6vw, ${modalMaxVw}vw), 6vw)`;
+                if (effectiveLen > 16) {
+                    const boxMaxVw = (42 / Math.max(effectiveLen * 0.68, 1)).toFixed(2);
+                    currentNameContainer.style.fontSize = `clamp(1rem, min(2.25rem, ${boxMaxVw}vw), 2.25rem)`;
+                    winnerDisplay.style.fontSize = `clamp(1.25rem, min(3rem, ${boxMaxVw}vw), 3rem)`;
+                } else {
+                    currentNameContainer.style.fontSize = '';
+                    winnerDisplay.style.fontSize = '';
+                }
+            } else {
+                winnerNameModal.style.fontSize = '';
+                currentNameContainer.style.fontSize = '';
+                winnerDisplay.style.fontSize = '';
+            }
         };
 
         const updateUI = () => {
@@ -246,6 +302,7 @@
             if (!storedState) return;
 
             names = storedState.names;
+            charsPerLine = parseInt(storedState.charsPerLine, 10) || 0;
             
             if (!isSpinning && storedState.isSpinning) {
                 isSpinning = true;
@@ -261,7 +318,8 @@
                 isSpinning = false;
                 statusHeader.textContent = "Hoàn thành!";
                 
-                const formattedWinnerName = formatName(storedState.winner);
+                const formattedWinnerName = formatName(storedState.winner, charsPerLine);
+                applyDisplayFontSizes(charsPerLine, String(storedState.winner).trim().length);
                 winnerDisplay.innerHTML = formattedWinnerName;
                 winnerDisplay.classList.remove('hidden');
                 winnerNameModal.innerHTML = formattedWinnerName;
@@ -287,7 +345,9 @@
             const startSpinning = () => {
                 intervalId = setInterval(() => {
                     currentIndex = Math.floor(Math.random() * names.length);
-                    currentNameSpan.innerHTML = formatName(names[currentIndex]); 
+                    const currentText = names[currentIndex];
+                    applyDisplayFontSizes(charsPerLine, String(currentText).trim().length);
+                    currentNameSpan.innerHTML = formatName(currentText, charsPerLine); 
                     currentNameSpan.classList.add('fade-in-out-animation');
                     setTimeout(() => {
                         currentNameSpan.classList.remove('fade-in-out-animation');
@@ -300,7 +360,9 @@
                 let slowDownCount = 0;
                 let slowDownInterval = setInterval(() => {
                     currentIndex = (currentIndex + 1) % names.length;
-                    currentNameSpan.innerHTML = formatName(names[currentIndex]);
+                    const currentText = names[currentIndex];
+                    applyDisplayFontSizes(charsPerLine, String(currentText).trim().length);
+                    currentNameSpan.innerHTML = formatName(currentText, charsPerLine);
                     slowDownCount++;
 
                     if (slowDownCount >= 15) {

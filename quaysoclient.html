@@ -169,6 +169,7 @@
         let isSpinning = false;
         let names = [];
         let spinDuration = 0;
+        let displayMode = 'smart';
         let charsPerLine = 0;
         let winnersHistory = []; // Lưu trữ lịch sử trúng giải
 
@@ -234,51 +235,65 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
 
-        const wrapLinesByCharLimit = (text, maxChars) => {
-            const clean = (text || '').trim().replace(/\s+/g, ' ');
-            if (!clean) return [];
-            const words = clean.split(' ');
-            const lines = [];
-            let currentLine = '';
-
-            for (const word of words) {
-                if (word.length > maxChars) {
-                    if (currentLine) {
-                        lines.push(currentLine);
-                        currentLine = '';
-                    }
-                    for (let i = 0; i < word.length; i += maxChars) {
-                        lines.push(word.slice(i, i + maxChars));
-                    }
-                } else if (!currentLine) {
-                    currentLine = word;
-                } else if (currentLine.length + 1 + word.length <= maxChars) {
-                    currentLine += ' ' + word;
-                } else {
-                    lines.push(currentLine);
-                    currentLine = word;
+        const splitSmartCodeAndName = (clean) => {
+            const sepMatch = clean.match(/^(.+?)\s*[-|:]\s+(.+)$/);
+            if (sepMatch) {
+                return [sepMatch[1].trim(), sepMatch[2].trim()];
+            }
+            const tokens = clean.split(' ');
+            let codeEndIndex = -1;
+            for (let i = 0; i < Math.min(2, tokens.length - 1); i++) {
+                if (/\d/.test(tokens[i])) {
+                    codeEndIndex = i;
+                    break;
                 }
             }
-            if (currentLine) lines.push(currentLine);
-            return lines;
-        };
-
-        // Hàm tách dòng theo cấu hình số kí tự trên 1 dòng (nếu để trống hoặc 0: giữ nguyên 1 dòng không tách)
-        const formatName = (fullName, maxChars = charsPerLine) => {
-            if (!fullName) return '';
-            const limit = parseInt(maxChars, 10) || 0;
-            if (limit > 0) {
-                const lines = wrapLinesByCharLimit(fullName, limit);
-                return lines
-                    .map((line, idx) => `<span class="block whitespace-nowrap ${idx > 0 ? 'mt-2 text-inherit opacity-90' : ''}">${escapeHtml(line)}</span>`)
-                    .join('');
+            if (codeEndIndex >= 0) {
+                const codePart = tokens.slice(0, codeEndIndex + 1).join(' ');
+                const namePart = tokens.slice(codeEndIndex + 1).join(' ');
+                return [codePart, namePart];
             }
-            const clean = String(fullName).trim().replace(/\s+/g, ' ');
-            return `<span class="block whitespace-nowrap">${escapeHtml(clean)}</span>`;
+            return [clean];
         };
 
-        const applyDisplayFontSizes = (limit, textLength = 0) => {
-            const effectiveLen = limit > 0 ? limit : textLength;
+        const getFormattedLines = (fullName, mode = displayMode, maxChars = charsPerLine) => {
+            const clean = String(fullName || '').trim().replace(/\s+/g, ' ');
+            if (!clean) return [];
+            const limit = parseInt(maxChars, 10) || 0;
+
+            if (mode === 'single') {
+                return [clean];
+            }
+
+            if (mode === 'prefix') {
+                if (limit > 0 && clean.length > limit) {
+                    const part1 = clean.substring(0, limit).trim();
+                    const part2 = clean.substring(limit).trim();
+                    return part2 ? [part1, part2] : [part1];
+                }
+                return [clean];
+            }
+
+            // Mặc định 'smart': tách phần mã lên dòng 1, giữ trọn họ tên trên dòng 2
+            return splitSmartCodeAndName(clean);
+        };
+
+        // Hàm định dạng hiển thị: giữ trọn họ tên trên 1 dòng không bị cắt đứt
+        const formatName = (fullName, mode = displayMode, maxChars = charsPerLine) => {
+            const lines = getFormattedLines(fullName, mode, maxChars);
+            if (lines.length === 0) return '';
+            if (lines.length === 2) {
+                return `<span class="block whitespace-nowrap text-[0.78em] tracking-wide opacity-80">${escapeHtml(lines[0])}</span><span class="block whitespace-nowrap mt-2">${escapeHtml(lines[1])}</span>`;
+            }
+            return `<span class="block whitespace-nowrap">${escapeHtml(lines[0])}</span>`;
+        };
+
+        const applyDisplayFontSizes = (lines) => {
+            if (!lines || lines.length === 0) return;
+            const effectiveLen = Math.max(
+                ...lines.map((line, idx) => (idx === 0 && lines.length === 2 ? Math.ceil(line.length * 0.78) : line.length)),
+                0
+            );
             if (effectiveLen > 0) {
                 const modalMaxVw = (78 / Math.max(effectiveLen * 0.68, 1)).toFixed(2);
                 winnerNameModal.style.fontSize = `clamp(1.25rem, min(6vw, ${modalMaxVw}vw), 6vw)`;
@@ -302,6 +317,7 @@
             if (!storedState) return;
 
             names = storedState.names;
+            displayMode = storedState.displayMode || 'smart';
             charsPerLine = parseInt(storedState.charsPerLine, 10) || 0;
             
             if (!isSpinning && storedState.isSpinning) {
@@ -318,8 +334,9 @@
                 isSpinning = false;
                 statusHeader.textContent = "Hoàn thành!";
                 
-                const formattedWinnerName = formatName(storedState.winner, charsPerLine);
-                applyDisplayFontSizes(charsPerLine, String(storedState.winner).trim().length);
+                const lines = getFormattedLines(storedState.winner, displayMode, charsPerLine);
+                const formattedWinnerName = formatName(storedState.winner, displayMode, charsPerLine);
+                applyDisplayFontSizes(lines);
                 winnerDisplay.innerHTML = formattedWinnerName;
                 winnerDisplay.classList.remove('hidden');
                 winnerNameModal.innerHTML = formattedWinnerName;
@@ -346,8 +363,8 @@
                 intervalId = setInterval(() => {
                     currentIndex = Math.floor(Math.random() * names.length);
                     const currentText = names[currentIndex];
-                    applyDisplayFontSizes(charsPerLine, String(currentText).trim().length);
-                    currentNameSpan.innerHTML = formatName(currentText, charsPerLine); 
+                    applyDisplayFontSizes(getFormattedLines(currentText, displayMode, charsPerLine));
+                    currentNameSpan.innerHTML = formatName(currentText, displayMode, charsPerLine); 
                     currentNameSpan.classList.add('fade-in-out-animation');
                     setTimeout(() => {
                         currentNameSpan.classList.remove('fade-in-out-animation');
@@ -361,8 +378,8 @@
                 let slowDownInterval = setInterval(() => {
                     currentIndex = (currentIndex + 1) % names.length;
                     const currentText = names[currentIndex];
-                    applyDisplayFontSizes(charsPerLine, String(currentText).trim().length);
-                    currentNameSpan.innerHTML = formatName(currentText, charsPerLine);
+                    applyDisplayFontSizes(getFormattedLines(currentText, displayMode, charsPerLine));
+                    currentNameSpan.innerHTML = formatName(currentText, displayMode, charsPerLine);
                     slowDownCount++;
 
                     if (slowDownCount >= 15) {

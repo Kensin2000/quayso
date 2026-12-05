@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quay So May Man</title>
+    <meta name="description" content="Lucky draw raffle application with Admin input and Client spinner pages.">
+    <meta property="og:title" content="Quay So May Man">
+    <meta property="og:description" content="Lucky draw raffle application with Admin input and Client spinner pages.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-image: url('https://sf-static.upanhlaylink.com/img/image_202601147e034f9ce9e3f582c8b2b165caaba7f1.jpg');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            min-height: 100vh;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white/95 p-8 rounded-xl shadow-lg w-full max-w-md text-center space-y-6">
+        <h1 class="text-3xl font-bold text-blue-900">🎰 QUAY SỐ MAY MẮN</h1>
+        <p class="text-sm text-gray-600">Chọn trang Admin để dán danh sách và trang Client để trình chiếu quay số trên cùng trình duyệt.</p>
+        <div class="flex flex-col gap-3">
+            <a href="/quaysoadmin.html" class="bg-blue-900 text-white font-bold py-3 px-6 rounded-lg shadow hover:bg-blue-700 transition duration-200">
+                Trang Admin (Nhập danh sách)
+            </a>
+            <a href="/quaysoclient.html" class="bg-blue-800 text-white font-bold py-3 px-6 rounded-lg shadow hover:bg-green-600 transition duration-200">
+                Trang Client (Quay số)
+            </a>
+        </div>
+        <div class="pt-2 border-t border-gray-200 flex justify-center gap-4 text-xs text-blue-700">
+            <a href="/quaysoadmin.html" target="_blank" rel="noopener noreferrer" class="hover:underline">Mở Admin ở tab mới ↗</a>
+            <a href="/quaysoclient.html" target="_blank" rel="noopener noreferrer" class="hover:underline">Mở Client ở tab mới ↗</a>
+        </div>
+    </div>
+</body>
+</html>
